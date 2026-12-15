@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alien horizon runner</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="game-shell">
+        <header class="hud-bar">
+            <div class="title-group">
+                <h1>ALIEN HORIZON RUNNER</h1>
+                <span class="subtitle">FAR, FAR AWAY // SECTOR 01</span>
+            </div>
+            <div class="stats-group">
+                <div class="stat-pill">
+                    <span class="stat-label">DISTANCE</span>
+                    <span id="distance-value" class="stat-value">0 m</span>
+                </div>
+                <div class="stat-pill">
+                    <span class="stat-label">SHARDS</span>
+                    <span id="shards-value" class="stat-value">0</span>
+                </div>
+                <div class="stat-pill">
+                    <span class="stat-label">BEST</span>
+                    <span id="best-value" class="stat-value">0 m</span>
+                </div>
+            </div>
+            <div class="controls-group">
+                <button id="pause-btn" type="button" title="Pause or Resume (P)">Pause</button>
+                <button id="restart-btn" type="button" title="Restart Run(R)">Restart</button>
+            </div>
+        </header>
+        <div class="canvas-wrapper">
+            <canvas id="game-canvas" width="960" height="460"></canvas>
+            <div id="overlay" class="overlay">
+                <div class="overlay-card">
+                    <p class="overlay-kicker">OUTRUN THE ECLIPSE</p>
+                    <h2 id="overlay-title">ALIEN HORIZON RUNNER</h2>
+                    <p id="overlay-text">
+                        Jump over crystal spikes and collect solar shards to push back the creeping eclipse shadow.
+                    </p>
+                    <div class="key-hints">
+                        <span><strong>Space / W / Up / Click</strong>: Jump(x2)</span>
+                        <span><strong>S / Down</strong>: Duck / Fast-fall</span>
+                        <span><strong>P</strong>: Pause | <strong>R</strong>: Restart</span>
+                    </div>
+                    <button id="start-btn" type="button" class="primary-btn">Launch Run</button>
+                </div>
+            </div>
+        </div>
+        <footer class="footer-bar">
+            <span>Goal: Outrun the advancing eclipse shadow on the left edge</span>
+            <span id="status-text">Ready on the Twilight Salt Flats</span>
+        </footer>
+    </main>
+    <script src="app.js"></script>
+</body>
+</html>
