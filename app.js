@@ -1,0 +1,461 @@
+const canvas = document.getElementById("game-canvas");
+const ctx = document.getElementById("2d");
+const distanceEl = document.getElementById("distance-value");
+const shardsEl = document.getElementById("shards-value");
+const bestEl = document.getElementById("best-value");
+const statusTextEl = document.getElementById("status-text");
+const overlayEl = document.getElementById("overlay");
+const overlayTitleEl = document.getElementById("overlay-title");
+const overlayTextEl = document.getElementById("overlay-text");
+const startBtn = document.getElementById("start-btn");
+const pauseBtn = document.getElementById("pause-btn");
+const restartBtn = document.getElementById("restart-btn");
+const STORAGE_KEY = "alien_horizon_runner_best_m";
+const GROUND_Y = 382;
+const GRAVITY = 2250;
+const JUMP_VELOCITY = -760;
+const DOUBLE_JUMP_VELOCITY = -690;
+const state = {
+    mode: "title",
+    distance: 0,
+    shards: 0,
+    bestDistance: Number(localStorage.getItem(STORAGE_KEY)||0),
+    speed: 360,
+    eclipseX: 90,
+    spawnTimer: 1.1,
+    shardTimer: 1.6,
+    lastTime: 0,
+    groundoffset: 0,
+    farRidgeoffset: 0,
+    nearRidgeoffset: 0,
+};
+const player = {
+    x: 230,
+    y: GROUND_Y,
+    width: 34,
+    standHeight: 54,
+    duckHeight: 30,
+    height: 54,
+    vy: 0,
+    jumpsUsed: 0,
+    maxJumps: 2,
+    isDucking: false,
+    runCycle: 0,
+};
+const stars = Array.from({length: 55}, (_, i)=>({
+    x: (i * 173) % canvas.width,
+    y: 22 + ((i * 89)% 210),
+    radius: i % 4 === 0 ? 1.8 : 1.1,
+    alpha: 0.35 + (i % 5) * 0.13,
+}));
+let obstacles = [];
+let shards = [];
+function updateBestDisplay(){
+    bestEl.textContent = `${Math.floor(state.bestDistance)} m`;
+}
+function updateHud(){
+    distanceEl.textContent = `${Math.floor(state.distance)} m`;
+    shardsEl.textContent = `${state.shards}`;
+    updateBestDisplay();
+}
+function showOverlay(title,text,buttonLabel){
+    overlayTitleEl.textContent = title;
+    overlayTextEl.textContent = text;
+    startBtn.textContent = buttonLabel;
+    overlayEl.classList.remove("hidden");
+}
+function hideOverlay(){
+    overlayEl.classList.add("hidden");
+}
+function resetRun(){
+    state.distance = 0;
+    state.shards = 0;
+    state.speed = 360;
+    state.eclipseX = 95;
+    state.spawnTimer = 1;
+    state.shardTimer = 1.35;
+    player.y = GROUND_Y;
+    player.vy = 0;
+    player.jumpsUsed = 0;
+    player.isDucking = false;
+    player.height = player.standHeight;
+    player.runCycle = 0;
+    obstacles = [];
+    shards = [];
+    pauseBtn.textContent = "Pause";
+    statusTextEl.textContent = "Outrunning the eclipse across the salt flats...";
+    updateHud();
+}
+function startGame(){
+    resetRun();
+    state.mode = "playing";
+    hideOverlay();
+}
+function togglePause(){
+    if (state.mode === "playing"){
+        state.mode === "pause";
+        pauseBtn.textContent = "Resume";
+        statusTextEl.textContent = "Run paused";
+        showOverlay(
+            "RUN PAUSED",
+            "Catch your breath. Press Resume or P to continue across the alien horizon",
+            "Resume Run"
+        );
+    } else if (state.mode === "paused"){
+        state.mode === "playing";
+        pauseBtn.textContent = "Pause";
+        statusTextEl.textContent = "Outrunning the eclipse across the salt flats...";
+        hideOverlay();
+    }
+}
+function togglePause(){
+    if (state.mode === "playing"){
+        state.mode = "paused";
+        pauseBtn.textContent = "Resume";
+        statusTextEl.textContent = "Run paused";
+        showOverlay(
+            "RUN PAUSED",
+            "Catch your breath. Press Resume or P to continue across the alien horizon",
+            "Resume Run"
+        );
+    } else if (state.mode === "paused"){
+        state.mode = "playing";
+        pauseBtn.textContent = "Pause";
+        statusTextEl.textContent = "Outrunning the eclipse across the salt flats...";
+        hideOverlay();
+    }
+}
+function triggerGameOver(reason){
+    state.mode === "gameover";
+    const finalDist = Math.floor(state.distance);
+    if (finalDist > state.bestDistance){
+        state.bestDistance = finalDist;
+        localStorage.setItem(STORAGE_KEY, String(finalDist));
+    }
+    updateHud();
+    statusTextEl.textContent = reason;
+    showOverlay(
+        "SIGNAL LOST",
+        `${reason} You covered ${finalDist} m and gathered ${state.shards} solar shards`,
+        "Run Again"
+    );
+}
+function jump(){
+    if (state.mode === "playing") return;
+    if (player.jumpsUsed >= player.maxJumps) return;
+    setDucking(false);
+    player.vy = player.jumpsUsed === 0 ? JUMP_VELOCITY : DOUBLE_JUMP_VELOCITY;
+    player.jumpsUsed += 1;
+}
+function setDucking(active){
+    if (state.mode === "playing") return;
+    player.isDucking = active;
+    if (active){
+        player.height = player.duckHeight;
+        if (player.y < GROUND_Y){
+            player.vy = Math.max(player.vy, 620);
+        }
+    } else{
+        player.height = player.standHeight;
+    }
+}
+function spawnObstacle(){
+    const isHighDrone = state.distance > 180 && Math.random() < 0.34;
+    if (isHighDrone){
+        obstacles.push({
+            type: "drone",
+            x: canvas.width + 40,
+            y: GROUND_Y - 40,
+            width: 48,
+            height: 24,
+        });
+    } else {
+        const tall = Math.random() < 0.42;
+        const width = tall ? 30 : 38;
+        const height = tall ? 66 : 42;
+        obstacles.push({
+            type: "crystal",
+            x: canvas.width + 40,
+            y: GROUND_Y,
+            width,
+            height,
+        });
+    }
+}
+function spawnShard(){
+    const heights = [GROUND_Y - 34, GROUND_Y - 88, GROUND_Y - 135];
+    const y = heights[Math.floor(Math.random() * heights.length)];
+    shards.push({
+        x: canvas.width + 30,
+        y,
+        radius: 11,
+        pulse: Math.random() * Math.PI * 2,
+    });
+}
+function rectsOverlap(a,b){
+    return(
+        a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+    );
+}
+function update(dt){
+    if (state.mode !== "playing") return;
+    state.speed = Math.min(720,360 + state.distance * 0.14);
+    state.distance += (state.speed * dt) / 14;
+    state.groundoffset = (state.groundoffset + state.speed * dt) % 64;
+    state.farRidgeoffset = (state.farRidgeoffset + state.speed * 0.16 * dt) % canvas.width;
+    state.nearRidgeoffset = (state.nearRidgeoffset + state.speed * 0.38 * dt) % canvas.width;
+    const eclipseAdvanceRate = 11 + Math.min(14,state.distance * 0.006);
+    state.eclipseX += eclipseAdvanceRate * dt;
+    if (player.y < GROUND_Y || player.vy < 0){
+        player.vy += GRAVITY * dt;
+        player.y += player.vy * dt;
+        if (player.y >= GROUND_Y){
+            player.y = GROUND_Y;
+            player.vy = 0;
+            player.jumpsUsed = 0;
+        }
+    } else{
+        player.runCycle += dt * (state.speed * 0.035);
+    }
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0){
+        spawnObstacle();
+        const minGap = Math.max(0.72,1.35 - state.distance * 0.00035);
+        state.spawnTimer = minGap + Math.random() * 0.65;
+    }
+    state.shardTimer -= dt;
+    if (state.shardTimer <=0){
+        spawnShard();
+        state.shardTimer = 1.15 + Math.random() * 1.1;
+    }
+    const playerBox ={
+        x: player.x - player.width * 0.5 + 4,
+        y: player.y - player.height + 4,
+        width: player.width - 8,
+        height: player.height - 6,
+    };
+    for (let i = obstacles.length - 1; i>=0;i--){
+        const obs = obstacles[i];
+        obs.x -= state.speed * dt;
+        const obsBox = {
+            x: obs.x + 4,
+            y: obs.y - obs.height + 4,
+            width: obs.width - 8,
+            height: obs.height - 6,
+        };
+        if (rectsOverlap(playerBox, obsBox)){
+            triggerGameOver(
+                obs.type === "drone" ? "Clipped by a patrol drone!" : "Shattered against an alien crystal spire!"
+            );
+            return;
+        }
+        if (obs.x + obs.width < -40){
+            obstacles.splice(i,1);
+        }
+    }
+    for (let i = shards.length-1; i >=0;i--){
+        const shard = shards[i];
+        shard.x -=state.speed * dt;
+        shard.pulse += dt * 6;
+        const shardBox = {
+            x: shard.x - shard.radius,
+            y: shard.y - shard.radius,
+            width: shard.radius * 2,
+            height: shard.radius * 2,
+        };
+        if (rectsOverlap(playerBox,shardBox)){
+            state.shards +=1;
+            state.distance +=12;
+            state.eclipseX = Math.max(42,state.eclipseX-42);
+            shard.splice(i,1);
+            continue;
+        }
+        if (shard.x < -30){
+            shards.splice(i,1);
+        }
+    }
+    if (state.eclipseX >= player.x - player.width * 0.45){
+        triggerGameOver("Swallowed by the advancing eclipse shadow!");
+        return;
+    }
+    updateHud();
+}
+function drawSky(){
+    const skyGrad = ctx.createLinearGradient(0,0,0,GROUND_Y);
+    skyGrad.addColorStop(0, "#070d1f");
+    skyGrad.addColorStop(0.5, "#132347");
+    skyGrad.addColorStop(1,"#26335e");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0,0,canvas.width,GROUND_Y);
+}
+function drawRidgeLayer(){
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    for (let x = -64; x<= canvas.width + 64; x += 64){
+        const worldX = x + offset;
+        const peak = Math.sin(worldX * 0.008) * amplitude + Math.cos(worldX * 0.02) * (amplitude * 0.45);
+        ctx.lineTo(x, baseY - Math.abs(peak));
+    }
+    ctx.lineTo(canvas.width, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+}
+function drawGround(){
+    ctx.fillStyle = "#0e172a";
+    ctx.fillRect(0, GROUND_Y, canvas.width,canvas.height - GROUND_Y);
+    ctx.strokeStyle = "#5ce1e6";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(canvas.width, GROUND_Y);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(92,225,230,0.22)";
+    ctx.lineWidth = 2;
+    for (let x = -state.groundoffset; x < canvas.width; x += 64){
+        ctx.beginPath();
+        ctx.moveTo(x - 18, GROUND_Y + 34);
+        ctx.lineTo(x - 18, GROUND_Y + 34);
+        ctx.stroke();
+    }
+}
+function drawObstacles(){
+    for (const obs of obstacles){
+        if (obs.type === "crystal"){
+            const grad = ctx.createLinearGradient(obs.x,obs.y - obs.height, obs.x, obs.y);
+            grad.addColorStop(0,"#ff7aa2");
+            grad.addColorStop(1,"#9d174d");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(obs.x, obs.y);
+            ctx.lineTo(obs.x,obs.width*0.5,obs.y - obs.height);
+            ctx.lineTo(obs.x + obs.width, obs.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#fbcfe8";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        } else{
+            const topY = obs.y - obs.height;
+            ctx.fillStyle = "#f97316";
+            ctx.beginPath();
+            ctx.roundRect(obs.x,topY,obs.width,obs.height,8);
+            ctx.fill();
+            ctx.fillStyle="#fef08a";
+            ctx.fillRect(obs.x+8,topY +8, obs.width - 16,6);
+        }
+    }
+}
+function drawShards(){
+    for (const shard of shard){
+        const r = shard.radius + Math.sin(shard.pulse) * 1.8;
+        ctx.save();
+        ctx.translate(shard.x, shard.y);
+        ctx.fillStyle = "rgba(255,209,102,0.2)";
+        ctx.beginPath();
+        ctx.arc(0,0, r*1.7,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.moveTo(0,-r);
+        ctx.lineTo(r * 0.8,0);
+        ctx.lineTo(0,r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+}
+function drawPlayer(){
+    const left = player.x - player.width * 0.5;
+    const top = player.y - player.height;
+    ctx.fillStyle = "rgba(92,225,230,0.35)";
+    ctx.beginPath();
+    ctx.moveTo(left,top+player.height * 0.45);
+    ctx.lineTo(left - 22 - Math.random()*10, top + player.height * 0.55);
+    ctx.lineTo(left, top + player.height * 0.75);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.roundRect(left,top,player.width,player.height - 6,10);
+    ctx.fill();
+    ctx.fillStyle = "#38bdf8";
+    const visorY = player.isDucking ? top + 6 : top + 10;
+    ctx.beginPath();
+    ctx.roundRect(left + player.width - 17, visorY, 14,11,4);
+    ctx.fill();
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 4;
+    const stride = player.y >= GROUND_Y ? Math.sin(player.runCycle) * 6 : 4;
+    ctx.beginPath();
+    ctx.moveTo(player.x - 6, player.y - 7);
+    ctx.lineTo(player.x - 6 - stride, player.y);
+    ctx.moveTo(player.x + 6, player.y - 7);
+    ctx.lineTo(player.x + 6 + stride, player.y);
+    ctx.stroke();
+}
+function drawEclipseShadow(){
+    const grad = ctx.createLinearGradient(0,0,state.eclipseX + 36,0);
+    grad.addColorStop(0,"rgba(4,5,12,1)");
+    grad.addColorStop(0.8,"rgba(18,9,36,0.9)");
+    grad.addColorStop(1,"rgba(168,85,247,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,state.eclipseX + 36, GROUND_Y);
+    ctx.strokeStyle = "rgba(216,180,254,0.65)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(state.eclipseX,0);
+    ctx.lineTo(state.eclipseX, GROUND_Y);
+    ctx.stroke();
+}
+function render(){
+    ctx.clearRect(0,0,canvas.width, canvas.height);
+    drawSky();
+    drawRidgeLayer(state.farRidgeoffset, GROUND_Y - 12, 54,"#152242");
+    drawRidgeLayer(state.nearRidgeoffset, GROUND_Y - 4, 34, "#101a33");
+    drawGround();
+    drawShards();
+    drawObstacles();
+    drawPlayer();
+    drawEclipseShadow();
+}
+function gameloop(timestamp){
+    if (!state.lastTime) state.lastTime = timestamp;
+    const dt = Math.min(0.05,(timestamp - state.lastTime)/1000);
+    state.lastTime = timestamp;
+    update(dt);
+    render();
+    requestAnimationFrame(gameloop);
+}
+startBtn.addEventListener("click",()=>{
+    if (state.mode === "paused"){
+        togglePause();
+    } else {
+        startGame();
+    }
+});
+pauseBtn.addEventListener("keydown", (e)=>{
+    if (["Space", "ArrowUp","ArrowDown"].includes(e.code)){
+        e.preventDefault();
+    }
+    if (e.code === "Space" || e.code=== "ArrowUp"|| e.code === "W"){
+        if (state.mode ==="title" || state.mode === "gameover"){
+            startGame();
+        } else if (state.mode === "playing"){
+            jump();
+        }
+    } else if (e.code === "ArrowDown" || e.code === "S"){
+        setDucking(true);
+    } else if (e.code === "P"){
+        togglePause();
+    } else if (e.code === "R"){
+        startGame();
+    }
+});
+window.addEventListener("keyup", (e)=>{
+    if (e.code === "ArrowDown"|| e.code === "S"){
+        setDucking(false);
+    }
+});
+updateBestDisplay();
+requestAnimationFrame(gameloop);
