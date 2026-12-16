@@ -88,7 +88,7 @@ button:active{
     font-size: 0.9rem; line-height: 1.5; color: var(--text-muted); margin-bottom: 16px;
 }
 .key-hints{
-    display: flex; flex-direction: column; gap: 6px; font-size: 0.08rem; color: var(--text-main);
+    display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; color: var(--text-main);
     background: rgba(7,12,24,0.7); border: 1px solid rgba(147,167,203,0.15); border-radius: 8px; padding: 10px 12px; margin-bottom: 18px;
 }
 .footer-bar{

@@ -1,5 +1,5 @@
 const canvas = document.getElementById("game-canvas");
-const ctx = document.getElementById("2d");
+const ctx = canvas.getContext("2d");
 const distanceEl = document.getElementById("distance-value");
 const shardsEl = document.getElementById("shards-value");
 const bestEl = document.getElementById("best-value");
@@ -93,23 +93,6 @@ function startGame(){
 }
 function togglePause(){
     if (state.mode === "playing"){
-        state.mode === "pause";
-        pauseBtn.textContent = "Resume";
-        statusTextEl.textContent = "Run paused";
-        showOverlay(
-            "RUN PAUSED",
-            "Catch your breath. Press Resume or P to continue across the alien horizon",
-            "Resume Run"
-        );
-    } else if (state.mode === "paused"){
-        state.mode === "playing";
-        pauseBtn.textContent = "Pause";
-        statusTextEl.textContent = "Outrunning the eclipse across the salt flats...";
-        hideOverlay();
-    }
-}
-function togglePause(){
-    if (state.mode === "playing"){
         state.mode = "paused";
         pauseBtn.textContent = "Resume";
         statusTextEl.textContent = "Run paused";
@@ -126,7 +109,7 @@ function togglePause(){
     }
 }
 function triggerGameOver(reason){
-    state.mode === "gameover";
+    state.mode = "gameover";
     const finalDist = Math.floor(state.distance);
     if (finalDist > state.bestDistance){
         state.bestDistance = finalDist;
@@ -141,14 +124,14 @@ function triggerGameOver(reason){
     );
 }
 function jump(){
-    if (state.mode === "playing") return;
+    if (state.mode !== "playing") return;
     if (player.jumpsUsed >= player.maxJumps) return;
     setDucking(false);
     player.vy = player.jumpsUsed === 0 ? JUMP_VELOCITY : DOUBLE_JUMP_VELOCITY;
     player.jumpsUsed += 1;
 }
 function setDucking(active){
-    if (state.mode === "playing") return;
+    if (state.mode !== "playing") return;
     player.isDucking = active;
     if (active){
         player.height = player.duckHeight;
@@ -267,7 +250,7 @@ function update(dt){
             state.shards +=1;
             state.distance +=12;
             state.eclipseX = Math.max(42,state.eclipseX-42);
-            shard.splice(i,1);
+            shards.splice(i,1);
             continue;
         }
         if (shard.x < -30){
@@ -288,7 +271,7 @@ function drawSky(){
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0,0,canvas.width,GROUND_Y);
 }
-function drawRidgeLayer(){
+function drawRidgeLayer(offset,baseY,amplitude,color){
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(0, GROUND_Y);
@@ -314,7 +297,8 @@ function drawGround(){
     ctx.lineWidth = 2;
     for (let x = -state.groundoffset; x < canvas.width; x += 64){
         ctx.beginPath();
-        ctx.moveTo(x - 18, GROUND_Y + 34);
+        ctx.moveTo(x, GROUND_Y + 12);
+        ctx.lineTo(x - 18, GROUND_Y + 34);
         ctx.lineTo(x - 18, GROUND_Y + 34);
         ctx.stroke();
     }
@@ -328,7 +312,7 @@ function drawObstacles(){
             ctx.fillStyle = grad;
             ctx.beginPath();
             ctx.moveTo(obs.x, obs.y);
-            ctx.lineTo(obs.x,obs.width*0.5,obs.y - obs.height);
+            ctx.lineTo(obs.x + obs.width*0.5,obs.y - obs.height);
             ctx.lineTo(obs.x + obs.width, obs.y);
             ctx.closePath();
             ctx.fill();
@@ -347,7 +331,7 @@ function drawObstacles(){
     }
 }
 function drawShards(){
-    for (const shard of shard){
+    for (const shard of shards){
         const r = shard.radius + Math.sin(shard.pulse) * 1.8;
         ctx.save();
         ctx.translate(shard.x, shard.y);
@@ -360,6 +344,7 @@ function drawShards(){
         ctx.moveTo(0,-r);
         ctx.lineTo(r * 0.8,0);
         ctx.lineTo(0,r);
+        ctx.lineTo(-r * 0.8,0);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
@@ -434,26 +419,33 @@ startBtn.addEventListener("click",()=>{
         startGame();
     }
 });
-pauseBtn.addEventListener("keydown", (e)=>{
+pauseBtn.addEventListener("click", togglePause);
+restartBtn.addEventListener("click", startGame);
+canvas.addEventListener("pointerdown",()=>{
+    if (state.mode === "playing"){
+        jump();
+    }
+});
+window.addEventListener("keydown", (e)=>{
     if (["Space", "ArrowUp","ArrowDown"].includes(e.code)){
         e.preventDefault();
     }
-    if (e.code === "Space" || e.code=== "ArrowUp"|| e.code === "W"){
+    if (e.code === "Space" || e.code=== "ArrowUp"|| e.code === "KeyW"){
         if (state.mode ==="title" || state.mode === "gameover"){
             startGame();
         } else if (state.mode === "playing"){
             jump();
         }
-    } else if (e.code === "ArrowDown" || e.code === "S"){
+    } else if (e.code === "ArrowDown" || e.code === "KeyS"){
         setDucking(true);
-    } else if (e.code === "P"){
+    } else if (e.code === "KeyP"){
         togglePause();
-    } else if (e.code === "R"){
+    } else if (e.code === "KeyR"){
         startGame();
     }
 });
 window.addEventListener("keyup", (e)=>{
-    if (e.code === "ArrowDown"|| e.code === "S"){
+    if (e.code === "ArrowDown"|| e.code === "KeyS"){
         setDucking(false);
     }
 });
