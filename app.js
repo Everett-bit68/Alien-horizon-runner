@@ -412,16 +412,33 @@ function drawThreatWarnings(){
         if (!isTallCrystal && !isDrone) continue;
         if (obs.x > canvas.width - 150 && obs.x < canvas.width + 45){
             const urgency = 1-Math.max(0,(obs.x - (canvas.width - 150))/195);
-            const pulse = 0.55 + Math.sin(performance.now()* 0.018) * 0.35;
-            const warnX = canvas.width - 16;
-            const warnY = isDrone ? obs.y - obs.height * 0.5 : GROUND_Y - 22;
+            const pulse = 0.6 + Math.sin(performance.now()* 0.018) * 0.35;
+            const alpha = Math.min(1, urgency * pulse * 1.25);
+            const warnX = canvas.width - 28;
+            const warnY = isDrone ? obs.y - obs.height * 0.5 : GROUND_Y - 24;
+            const hintSymbol = isDrone ? "v" : "^";
+            const fillColor = isDrone ? "rgba(249,115,22,0.3)" : "rgba(255,122,162,0.3)";
+            const borderColor = isDrone ? "#fb923c" : "#ff7aa2";
             ctx.save();
             ctx.globalAlpha = alpha;
-            ctx.fillStyle = isDrone ? "rgba(249,115,22,0.3)" : "rgba(255,122,162,0.3)";
-            ctx.strokeStyle = isDrone ? "#fb923c" : "#ff7aa2";
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash = ([5,5]);
+            ctx.beginPath();
+            if (isDrone){
+                ctx.moveTo(Math.min(obs.x, canvas.width - 46), warnY);
+                ctx.lineTo(warnX + 14,warnY);
+            } else {
+                ctx.moveTo(Math.min(obs.x + obs.width * 0.5, canvas.width - 46), GROUND_Y - 2);
+                ctx.lineTo(warnX + 14, GROUND_Y - 2);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = fillColor;
+            ctx.strokeStyle = borderColor;
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(warnX - 14, warnY - 14,28,28,7);
+            ctx.roundRect(warnX - 15, warnY - 15, 30,30,8);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = "#eef4ff";
