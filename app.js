@@ -423,7 +423,7 @@ function drawThreatWarnings(){
             ctx.globalAlpha = alpha;
             ctx.strokeStyle = borderColor;
             ctx.lineWidth = 1.5;
-            ctx.setLineDash = ([5,5]);
+            ctx.setLineDash([5,5]);
             ctx.beginPath();
             if (isDrone){
                 ctx.moveTo(Math.min(obs.x, canvas.width - 46), warnY);
@@ -445,7 +445,7 @@ function drawThreatWarnings(){
             ctx.font = "bold 15px sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText("!",warnX,warnY + 1);
+            ctx.fillText(hintSymbol,warnX,warnY + 1);
             ctx.restore();
         }
     }
