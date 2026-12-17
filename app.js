@@ -403,6 +403,35 @@ function render(){
     drawObstacles();
     drawPlayer();
     drawEclipseShadow();
+    drawThreatWarnings();
+}
+function drawThreatWarnings(){
+    for (const obs of obstacles){
+        const isTallCrystal = obs.type === "crystal" && obs.height >= 60;
+        const isDrone = obs.type === "drone";
+        if (!isTallCrystal && !isDrone) continue;
+        if (obs.x > canvas.width - 150 && obs.x < canvas.width + 45){
+            const urgency = 1-Math.max(0,(obs.x - (canvas.width - 150))/195);
+            const pulse = 0.55 + Math.sin(performance.now()* 0.018) * 0.35;
+            const warnX = canvas.width - 16;
+            const warnY = isDrone ? obs.y - obs.height * 0.5 : GROUND_Y - 22;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = isDrone ? "rgba(249,115,22,0.3)" : "rgba(255,122,162,0.3)";
+            ctx.strokeStyle = isDrone ? "#fb923c" : "#ff7aa2";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(warnX - 14, warnY - 14,28,28,7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#eef4ff";
+            ctx.font = "bold 15px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("!",warnX,warnY + 1);
+            ctx.restore();
+        }
+    }
 }
 function gameloop(timestamp){
     if (!state.lastTime) state.lastTime = timestamp;
