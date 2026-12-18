@@ -44,12 +44,6 @@ const player = {
     isDucking: false,
     runCycle: 0,
 };
-const stars = Array.from({length: 55}, (_, i)=>({
-    x: (i * 173) % canvas.width,
-    y: 22 + ((i * 89)% 210),
-    radius: i % 4 === 0 ? 1.8 : 1.1,
-    alpha: 0.35 + (i % 5) * 0.13,
-}));
 let obstacles = [];
 let shards = [];
 let particles = [];
@@ -275,21 +269,7 @@ function update(dt){
         triggerGameOver("Swallowed by the advancing eclipse shadow!");
         return;
     }
-    if (state.shakeTime > 0){
-        state.shakeTime = Math.max(0, state.shakeTime - dt);
-        if (state.shakeTime === 0) state.shakeIntensity = 0;
-    }
-    for (let i = particles.length - 1; i >=0; i--){
-        const p = particles[i];
-        p.life -= dt;
-        if (p.life <=0){
-            particles.splice(i,1);
-            continue;
-        }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 420 * dt; 
-    }
+    updateHud();
 }
 function drawSky(){
     const skyGrad = ctx.createLinearGradient(0,0,0,GROUND_Y);
@@ -326,7 +306,6 @@ function drawGround(){
     for (let x = -state.groundoffset; x < canvas.width; x += 64){
         ctx.beginPath();
         ctx.moveTo(x, GROUND_Y + 12);
-        ctx.lineTo(x - 18, GROUND_Y + 34);
         ctx.lineTo(x - 18, GROUND_Y + 34);
         ctx.stroke();
     }
@@ -422,6 +401,12 @@ function drawEclipseShadow(){
     ctx.stroke();
 }
 function render(){
+    ctx.save();
+    if (state.shakeTime > 0 && state.shakeIntensity > 0){
+        const dx = (Math.random()*2-1) * state.shakeIntensity;
+        const dy = (Math.random()*2-1) * state.shakeIntensity;
+        ctx.translate(dx,dy);
+    }
     ctx.clearRect(0,0,canvas.width, canvas.height);
     drawSky();
     drawRidgeLayer(state.farRidgeoffset, GROUND_Y - 12, 54,"#152242");
@@ -512,11 +497,29 @@ function drawParticles(){
         ctx.restore();
     }
 }
+function updateEffects(dt){
+    if (state.shakeTime > 0){
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+        if (state.shakeTime === 0) state.shakeIntensity = 0;
+    }
+    for (let i = particles.length - 1; i >=0; i--){
+        const p = particles[i];
+        p.life -=dt;
+        if (p.life <=0){
+            particles.splice(i,1);
+            continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 420 * dt;
+    }
+}
 function gameloop(timestamp){
     if (!state.lastTime) state.lastTime = timestamp;
     const dt = Math.min(0.05,(timestamp - state.lastTime)/1000);
     state.lastTime = timestamp;
     update(dt);
+    updateEffects(dt);
     render();
     requestAnimationFrame(gameloop);
 }
