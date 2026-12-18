@@ -28,6 +28,8 @@ const state = {
     groundoffset: 0,
     farRidgeoffset: 0,
     nearRidgeoffset: 0,
+    shakeTime: 0,
+    shakeIntensity: 0,
 };
 const player = {
     x: 230,
@@ -50,6 +52,7 @@ const stars = Array.from({length: 55}, (_, i)=>({
 }));
 let obstacles = [];
 let shards = [];
+let particles = [];
 function updateBestDisplay(){
     bestEl.textContent = `${Math.floor(state.bestDistance)} m`;
 }
@@ -80,6 +83,9 @@ function resetRun(){
     player.isDucking = false;
     player.height = player.standHeight;
     player.runCycle = 0;
+    state.shakeTime = 0;
+    state.shakeIntensity = 0;
+    particles = [];
     obstacles = [];
     shards = [];
     pauseBtn.textContent = "Pause";
@@ -122,10 +128,15 @@ function triggerGameOver(reason){
         `${reason} You covered ${finalDist} m and gathered ${state.shards} solar shards`,
         "Run Again"
     );
+    triggerShake(10,0.3);
+    spawnParticles(player.x,player.y - player.height * 0.5, "#ff5d8f",16,180);
 }
 function jump(){
     if (state.mode !== "playing") return;
     if (player.jumpsUsed >= player.maxJumps) return;
+    if (player.jumpsUsed === 1){
+        spawnParticles(player.x,player.y - 6, "#5ce1e6",8,95);
+    }
     setDucking(false);
     player.vy = player.jumpsUsed === 0 ? JUMP_VELOCITY : DOUBLE_JUMP_VELOCITY;
     player.jumpsUsed += 1;
@@ -196,6 +207,7 @@ function update(dt){
             player.y = GROUND_Y;
             player.vy = 0;
             player.jumpsUsed = 0;
+            spawnParticles(player.x,GROUND_Y, "rgba(147,167,203,0.9)",6,80);
         }
     } else{
         player.runCycle += dt * (state.speed * 0.035);
@@ -250,6 +262,8 @@ function update(dt){
             state.shards +=1;
             state.distance +=12;
             state.eclipseX = Math.max(42,state.eclipseX-42);
+            spawnParticles(shard.x, shard.y, "#ffd166",12,150);
+            triggerShake(3.5,0.1);
             shards.splice(i,1);
             continue;
         }
@@ -261,7 +275,21 @@ function update(dt){
         triggerGameOver("Swallowed by the advancing eclipse shadow!");
         return;
     }
-    updateHud();
+    if (state.shakeTime > 0){
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+        if (state.shakeTime === 0) state.shakeIntensity = 0;
+    }
+    for (let i = particles.length - 1; i >=0; i--){
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <=0){
+            particles.splice(i,1);
+            continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 420 * dt; 
+    }
 }
 function drawSky(){
     const skyGrad = ctx.createLinearGradient(0,0,0,GROUND_Y);
@@ -404,6 +432,8 @@ function render(){
     drawPlayer();
     drawEclipseShadow();
     drawThreatWarnings();
+    drawParticles();
+    ctx.restore();
 }
 function drawThreatWarnings(){
     for (const obs of obstacles){
@@ -448,6 +478,38 @@ function drawThreatWarnings(){
             ctx.fillText(hintSymbol,warnX,warnY + 1);
             ctx.restore();
         }
+    }
+}
+function triggerShake(intensity = 6, duration = 2){
+    state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
+    state.shakeTime = Math.max(state.shakeTime, duration);
+}
+function spawnParticles(x,y,color,count = 10, speedRange = 140){
+    for (let i = 0; i < count; i++){
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 35 + Math.random() * speedRange;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle)*speed,
+            vy: Math.sin(angle) * speed - 30,
+            size: 2.5 + Math.random() * 3,
+            color,
+            life: 0.3 + Math.random() * 0.2,
+            maxLife: 0.5,
+        });
+    }
+}
+function drawParticles(){
+    for (const p of particles){
+        const alpha = Math.max(0,p.life/p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.size,0,Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
     }
 }
 function gameloop(timestamp){
