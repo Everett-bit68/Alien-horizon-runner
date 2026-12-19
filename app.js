@@ -136,6 +136,12 @@ const SOUND_FX = {
 };
 const fxBtn = document.getElementById("fx-btn");
 const FX_STORAGE_KEY = "alien_horizon_runner_fx_enabled";
+const overlayKickerEl = document.querySelector(".overlay-kicker");
+const overlayTelemetryEl = document.getElementById("overlay-telemetry");
+const telemetryDistanceEl = document.getElementById("telemetry-distance");
+const telemetryShardsEl = document.getElementById("telemetry-shards");
+const telemetryBestEl = document.getElementById("telemetry-best");
+const telemetrySectorEl = document.getElementById("telemetry-sector");
 let obstacles = [];
 let shards = [];
 let particles = [];
@@ -151,6 +157,21 @@ function showOverlay(title,text,buttonLabel){
     overlayTitleEl.textContent = title;
     overlayTextEl.textContent = text;
     startBtn.textContent = buttonLabel;
+    if (overlayKickerEl){
+        const kickerText = options.kicker || "OUTRUN THE ECLIPSE";
+        overlayKickerEl.textContent = kickerText;
+        overlayKickerEl.classList.toggle("is-new-best",Boolean(options.isNewBest));
+    }
+    if (overlayTelemetryEl){
+        const showTelemetry = Boolean(options.telemetry);
+        overlayTelemetryEl.classList.toggle("hidden", !showTelemetry);
+        if (showTelemetry){
+            telemetryDistanceEl.textContent = `${options.telemetry.distance} m`;
+            telemetryShardsEl.textContent = `${options.telemetry.shards}`;
+            telemetryBestEl.textContent = `${options.telemetry.best} m`;
+            telemetrySectorEl.textContent = options.telemetry.sector;
+        }
+    }
     overlayEl.classList.remove("hidden");
 }
 function hideOverlay(){
@@ -171,6 +192,7 @@ function resetRun(){
     player.runCycle = 0;
     state.shakeTime = 0;
     state.shakeIntensity = 0;
+    state.bestSector = "SEC 01";
     particles = [];
     obstacles = [];
     shards = [];
@@ -213,7 +235,17 @@ function triggerGameOver(reason){
     showOverlay(
         "SIGNAL LOST",
         `${reason} You covered ${finalDist} m and gathered ${state.shards} solar shards`,
-        "Run Again"
+        "Run Again",
+        {
+            kicker: isNewBest ? "NEW PERSONAL BEST" : "RUN TELEMETRY",
+            isNewBest,
+            telemetry:{
+                distance: finalDist,
+                shards: state.shards,
+                best: Math.floor(state.bestDistance),
+                sector: state.bestSector || "SEC 01",
+            },
+        }
     );
     SOUND_FX.playGameOver();
     triggerShake(10,0.3);
