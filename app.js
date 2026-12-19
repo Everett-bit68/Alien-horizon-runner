@@ -84,9 +84,9 @@ const SOUND_FX = {
         osc.type = type;
         osc.frequency.setValueAtTime(startFreq,now);
         if (endFreq !== startFreq){
-            osc.frequency.exponentialRampToValueAtTime(0.0001,now + duration);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20,endFreq),now + duration);
         }
-        gain.gain.setValueAtTime(startFreq,now);
+        gain.gain.setValueAtTime(0.0001,now);
         gain.gain.linearRampToValueAtTime(peakGain, now + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         osc.connect(gain);
@@ -220,7 +220,8 @@ function triggerGameOver(reason){
 function jump(){
     if (state.mode !== "playing") return;
     if (player.jumpsUsed >= player.maxJumps) return;
-    if (player.jumpsUsed === 1){
+    const isDouble = player.jumpsUsed === 1;
+    if (isDouble){
         spawnParticles(player.x,player.y - 6, "#5ce1e6",8,95);
     }
     setDucking(false);
