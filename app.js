@@ -44,6 +44,96 @@ const player = {
     isDucking: false,
     runCycle: 0,
 };
+const muteBtn = document.getElementById("mute-btn");
+const MUTE_STORAGE_KEY = "alien_horizon_runner_muted";
+const SOUND_FX = {
+    ctx: null,
+    muted: localStorage.getItem(MUTE_STORAGE_KEY) === "1",
+    ensureContext(){
+        if (this.muted) return null;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!this.ctx){
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === "suspended"){
+            this.ctx.resume().catch(()=>{});
+        }
+        return this.ctx;
+    },
+    toggleMute(){
+        this.muted = !this.muted;
+        localStorage.setItem(MUTE_STORAGE_KEY, this.muted ? "1" :"0");
+        this.updateButton();
+        if (!this.muted){
+            this.ensureContext();
+            this.playTone(520,680,0.08,"triangle",0.08);
+        }
+    },
+    updateButton(){
+        if (!muteBtn) return;
+        muteBtn.textContent = this.muted ? "Unmute" : "Mute";
+        muteBtn.setAttribute("aria-pressed",String(this.muted));
+    },
+    playTone(startFreq,endFreq,duration,type = "sine", peakGain = 0.1, delay = 0){
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(startFreq,now);
+        if (endFreq !== startFreq){
+            osc.frequency.exponentialRampToValueAtTime(0.0001,now + duration);
+        }
+        gain.gain.setValueAtTime(startFreq,now);
+        gain.gain.linearRampToValueAtTime(peakGain, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+    },
+    playJump(isDouble = false){
+        if (isDouble){
+            this.playTone(360,760,0.14,"triangle",0.12);
+            this.playTone(540,980,0.11,"sine",0.07,0.04);
+        } else {
+            this.playTone(240,520,0.13,"sine",0.12);
+        }
+    },
+    playFastFall(){
+        this.playTone(310,130,0.11,"sawtooth",0.06);
+    },
+    playShard(){
+        this.playTone(740,1120,0.11,"sine",0.11);
+        this.playTone(1120,1480,0.14,"triangle",0.09,0.06);
+    },
+    playGameOver(){
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        this.playTone(220,68,0.35,"sawtooth",0.14);
+        const bufferSize = Math.floor(ctx.sampleRate * 0.22);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i< bufferSize; i++){
+            data[i] = (Math.random()*2-1)*(1-i / bufferSize);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(900, ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(160,ctx.currentTime + 0.2);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.14, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start();
+    },
+};
 let obstacles = [];
 let shards = [];
 let particles = [];
@@ -87,6 +177,7 @@ function resetRun(){
     updateHud();
 }
 function startGame(){
+    SOUND_FX.ensureContext();
     resetRun();
     state.mode = "playing";
     hideOverlay();
@@ -122,6 +213,7 @@ function triggerGameOver(reason){
         `${reason} You covered ${finalDist} m and gathered ${state.shards} solar shards`,
         "Run Again"
     );
+    SOUND_FX.playGameOver();
     triggerShake(10,0.3);
     spawnParticles(player.x,player.y - player.height * 0.5, "#ff5d8f",16,180);
 }
@@ -134,6 +226,7 @@ function jump(){
     setDucking(false);
     player.vy = player.jumpsUsed === 0 ? JUMP_VELOCITY : DOUBLE_JUMP_VELOCITY;
     player.jumpsUsed += 1;
+    SOUND_FX.playJump(isDouble);
 }
 function setDucking(active){
     if (state.mode !== "playing") return;
@@ -142,6 +235,7 @@ function setDucking(active){
         player.height = player.duckHeight;
         if (player.y < GROUND_Y){
             player.vy = Math.max(player.vy, 620);
+            SOUND_FX.playFastFall();
         }
     } else{
         player.height = player.standHeight;
@@ -256,6 +350,7 @@ function update(dt){
             state.shards +=1;
             state.distance +=12;
             state.eclipseX = Math.max(42,state.eclipseX-42);
+            SOUND_FX.playShard();
             spawnParticles(shard.x, shard.y, "#ffd166",12,150);
             triggerShake(3.5,0.1);
             shards.splice(i,1);
@@ -553,6 +648,8 @@ window.addEventListener("keydown", (e)=>{
         togglePause();
     } else if (e.code === "KeyR"){
         startGame();
+    } else if (e.code === "KeyM"){
+        SOUND_FX.toggleMute();
     }
 });
 window.addEventListener("keyup", (e)=>{
@@ -560,5 +657,9 @@ window.addEventListener("keyup", (e)=>{
         setDucking(false);
     }
 });
+if (muteBtn){
+    muteBtn.addEventListener("click",()=> SOUND_FX.toggleMute());
+}
+SOUND_FX.updateButton();
 updateBestDisplay();
 requestAnimationFrame(gameloop);
