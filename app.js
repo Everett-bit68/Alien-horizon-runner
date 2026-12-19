@@ -153,7 +153,7 @@ function updateHud(){
     shardsEl.textContent = `${state.shards}`;
     updateBestDisplay();
 }
-function showOverlay(title,text,buttonLabel){
+function showOverlay(title,text,buttonLabel, options = {}){
     overlayTitleEl.textContent = title;
     overlayTextEl.textContent = text;
     startBtn.textContent = buttonLabel;
@@ -226,7 +226,8 @@ function togglePause(){
 function triggerGameOver(reason){
     state.mode = "gameover";
     const finalDist = Math.floor(state.distance);
-    if (finalDist > state.bestDistance){
+    const isNewBest = finalDist > state.bestDistance && finalDist > 0;
+    if (isNewBest){
         state.bestDistance = finalDist;
         localStorage.setItem(STORAGE_KEY, String(finalDist));
     }
