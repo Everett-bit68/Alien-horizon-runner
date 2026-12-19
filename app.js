@@ -134,6 +134,8 @@ const SOUND_FX = {
         noise.start();
     },
 };
+const fxBtn = document.getElementById("fx-btn");
+const FX_STORAGE_KEY = "alien_horizon_runner_fx_enabled";
 let obstacles = [];
 let shards = [];
 let particles = [];
@@ -562,10 +564,12 @@ function drawThreatWarnings(){
     }
 }
 function triggerShake(intensity = 6, duration = 2){
+    if (!state.effectsEnabled) return;
     state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
     state.shakeTime = Math.max(state.shakeTime, duration);
 }
 function spawnParticles(x,y,color,count = 10, speedRange = 140){
+    if (!state.effectsEnabled) return;
     for (let i = 0; i < count; i++){
         const angle = Math.random() * Math.PI * 2;
         const speed = 35 + Math.random() * speedRange;
@@ -610,6 +614,27 @@ function updateEffects(dt){
         p.vy += 420 * dt;
     }
 }
+function loadInitialEffectsEnabled(){
+    const saved = localStorage.getItem(FX_STORAGE_KEY);
+    if (saved !== null) return saved === "1";
+    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+state.effectsEnabled = loadInitialEffectsEnabled();
+function updateEffectsButton(){
+    if (!fxBtn) return;
+    fxBtn.textContent = state.effectsEnabled ? "FX : On" : "FX : OFF";
+    fxBtn.setAttribute("aria-pressed", String(!state.effectsEnabled));
+}
+function toggleEffects(){
+    state.effectsEnabled = !state.effectsEnabled;
+    localStorage.setItem(FX_STORAGE_KEY, state.effectsEnabled ? "1" : "0");
+    if (!state.effectsEnabled){
+        state.shakeTime = 0;
+        state.shakeIntensity = 0;
+        particles = [];
+    }
+    updateEffectsButton();
+}
 function gameloop(timestamp){
     if (!state.lastTime) state.lastTime = timestamp;
     const dt = Math.min(0.05,(timestamp - state.lastTime)/1000);
@@ -651,6 +676,8 @@ window.addEventListener("keydown", (e)=>{
         startGame();
     } else if (e.code === "KeyM"){
         SOUND_FX.toggleMute();
+    } else if (e.code === "KeyV"){
+        toggleEffects();
     }
 });
 window.addEventListener("keyup", (e)=>{
@@ -661,6 +688,10 @@ window.addEventListener("keyup", (e)=>{
 if (muteBtn){
     muteBtn.addEventListener("click",()=> SOUND_FX.toggleMute());
 }
+if (fxBtn){
+    fxBtn.addEventListener("click",toggleEffects);
+}
+updateEffectsButton();
 SOUND_FX.updateButton();
 updateBestDisplay();
 requestAnimationFrame(gameloop);
