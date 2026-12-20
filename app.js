@@ -168,7 +168,7 @@ const SECTORS = [
     {
         code: "SEC 02",
         name: "Biolume Canyon",
-        minDistance: 220,
+        minDistance: 1000,
         skyStops: [
             [0, "#04161b"],
             [0.5,"#0b363d"],
@@ -232,7 +232,6 @@ function resetRun(){
     player.runCycle = 0;
     state.shakeTime = 0;
     state.shakeIntensity = 0;
-    state.bestSector = "SEC 01";
     state.currentSectorCode = SECTORS[0].code;
     state.bestSector = SECTORS[0].code;
     state.sectorBannerTimer = 0;
@@ -588,7 +587,7 @@ function render(){
         const dy = (Math.random()*2-1) * state.shakeIntensity;
         ctx.translate(dx,dy);
     }
-    ctx.clearRect(0,0,canvas.width, canvas.height);
+    ctx.clearRect(-20,-20,canvas.width + 40, canvas.height + 40);
     const sector = getSectorForDistance(state.distance);
     drawSky();
     drawRidgeLayer(state.farRidgeoffset, GROUND_Y - 12, 54,sector.farRidge);
@@ -601,6 +600,7 @@ function render(){
     drawThreatWarnings();
     if (state.effectsEnabled){
         drawParticles();
+        drawSectorBanner();
     }
     ctx.restore();
 }
@@ -769,7 +769,7 @@ function drawSectorBanner(){
     ctx.roundRect(x,y,w,h,8);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#eed4ff";
+    ctx.fillStyle = "#eef4ff";
     ctx.font = "bold 13px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
