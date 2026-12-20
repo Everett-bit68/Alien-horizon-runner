@@ -266,6 +266,7 @@ function jump(){
 }
 function setDucking(active){
     if (state.mode !== "playing") return;
+    if (active && player.isDucking) return;
     player.isDucking = active;
     if (active){
         player.height = player.duckHeight;
@@ -533,7 +534,8 @@ function drawEclipseShadow(){
 }
 function render(){
     ctx.save();
-    if (state.shakeTime > 0 && state.shakeIntensity > 0){
+    const shakeActive = state.effectsEnabled && state.shakeTime > 0 && state.shakeIntensity >0;
+    if (shakeActive){
         const dx = (Math.random()*2-1) * state.shakeIntensity;
         const dy = (Math.random()*2-1) * state.shakeIntensity;
         ctx.translate(dx,dy);
@@ -548,7 +550,9 @@ function render(){
     drawPlayer();
     drawEclipseShadow();
     drawThreatWarnings();
-    drawParticles();
+    if (state.effectsEnabled){
+        drawParticles();
+    }
     ctx.restore();
 }
 function drawThreatWarnings(){
@@ -596,7 +600,7 @@ function drawThreatWarnings(){
         }
     }
 }
-function triggerShake(intensity = 6, duration = 2){
+function triggerShake(intensity = 6, duration = 0.2){
     if (!state.effectsEnabled) return;
     state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
     state.shakeTime = Math.max(state.shakeTime, duration);
