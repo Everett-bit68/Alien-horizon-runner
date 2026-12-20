@@ -133,6 +133,11 @@ const SOUND_FX = {
         gain.connect(ctx.destination);
         noise.start();
     },
+    playSectorShift(){
+        this.playTone(392,523.25,0.2,"triangle",0.1,0);
+        this.playTone(523.25,659.25,0.2,"sine",0.1,0.1);
+        this.playTone(659.25,784,0.3,"triangle",0.05,0.15);
+    },
 };
 const fxBtn = document.getElementById("fx-btn");
 const FX_STORAGE_KEY = "alien_horizon_runner_fx_enabled";
@@ -142,6 +147,41 @@ const telemetryDistanceEl = document.getElementById("telemetry-distance");
 const telemetryShardsEl = document.getElementById("telemetry-shards");
 const telemetryBestEl = document.getElementById("telemetry-best");
 const telemetrySectorEl = document.getElementById("telemetry-sector");
+const subtitleEl = document.querySelector(".subtitle");
+const SECTORS = [
+    {
+    code: "SEC 01",
+    name: "Twilight Salt Flats",
+    minDistance: 0,
+    skyStops: [
+        [0, "#070d1f"],
+        [0.5,"#132347"],
+        [1, "#26335e"],
+    ],
+    farRidge: "#152242",
+    nearRidge: "#101a33",
+    groundFill: "#0e172a",
+    groundStroke: "#5ce1e6",
+    groundTick: "rgba(92,225,230,0.2)",
+    statusStart: "Outrunning the eclipse across the salt flats...",
+    },
+    {
+        code: "SEC 02",
+        name: "Biolume Canyon",
+        minDistance: 220,
+        skyStops: [
+            [0, "#04161b"],
+            [0.5,"#0b363d"],
+            [1, "#165b59"],
+        ],
+        farRidge: "#0d2f36",
+        nearRidge: "#082229",
+        groundFill: "#071a20",
+        groundStroke: "#34f5c5",
+        groundTick: "rgba(52,245,197,0.25)",
+        statusStart: "Entering Biolume Canyon - watch the drone altitude shifts...",
+    },
+];
 let obstacles = [];
 let shards = [];
 let particles = [];
@@ -193,6 +233,11 @@ function resetRun(){
     state.shakeTime = 0;
     state.shakeIntensity = 0;
     state.bestSector = "SEC 01";
+    state.currentSectorCode = SECTORS[0].code;
+    state.bestSector = SECTORS[0].code;
+    state.sectorBannerTimer = 0;
+    state.sectorBannerText = "";
+    syncSectorProgression(false);
     particles = [];
     obstacles = [];
     shards = [];
@@ -320,6 +365,7 @@ function update(dt){
     if (state.mode !== "playing") return;
     state.speed = Math.min(720,360 + state.distance * 0.14);
     state.distance += (state.speed * dt) / 14;
+    syncSectorProgression(true);
     state.groundoffset = (state.groundoffset + state.speed * dt) % 64;
     state.farRidgeoffset = (state.farRidgeoffset + state.speed * 0.16 * dt) % canvas.width;
     state.nearRidgeoffset = (state.nearRidgeoffset + state.speed * 0.38 * dt) % canvas.width;
@@ -404,10 +450,11 @@ function update(dt){
     updateHud();
 }
 function drawSky(){
+    const sector = getSectorForDistance(state.distance);
     const skyGrad = ctx.createLinearGradient(0,0,0,GROUND_Y);
-    skyGrad.addColorStop(0, "#070d1f");
-    skyGrad.addColorStop(0.5, "#132347");
-    skyGrad.addColorStop(1,"#26335e");
+    for (const [stop,color] of sector.skyStops){
+        skyGrad.addColorStop(stop,color);
+    }
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0,0,canvas.width,GROUND_Y);
 }
@@ -425,15 +472,16 @@ function drawRidgeLayer(offset,baseY,amplitude,color){
     ctx.fill();
 }
 function drawGround(){
-    ctx.fillStyle = "#0e172a";
+    const sector = getSectorForDistance(state.distance);
+    ctx.fillStyle = sector.groundFill;
     ctx.fillRect(0, GROUND_Y, canvas.width,canvas.height - GROUND_Y);
-    ctx.strokeStyle = "#5ce1e6";
+    ctx.strokeStyle = sector.groundStroke;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(0, GROUND_Y);
     ctx.lineTo(canvas.width, GROUND_Y);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(92,225,230,0.22)";
+    ctx.strokeStyle = sector.groundTick;
     ctx.lineWidth = 2;
     for (let x = -state.groundoffset; x < canvas.width; x += 64){
         ctx.beginPath();
@@ -541,9 +589,10 @@ function render(){
         ctx.translate(dx,dy);
     }
     ctx.clearRect(0,0,canvas.width, canvas.height);
+    const sector = getSectorForDistance(state.distance);
     drawSky();
-    drawRidgeLayer(state.farRidgeoffset, GROUND_Y - 12, 54,"#152242");
-    drawRidgeLayer(state.nearRidgeoffset, GROUND_Y - 4, 34, "#101a33");
+    drawRidgeLayer(state.farRidgeoffset, GROUND_Y - 12, 54,sector.farRidge);
+    drawRidgeLayer(state.nearRidgeoffset, GROUND_Y - 4, 34,sector.nearRidge);
     drawGround();
     drawShards();
     drawObstacles();
@@ -650,6 +699,9 @@ function updateEffects(dt){
         p.y += p.vy * dt;
         p.vy += 420 * dt;
     }
+    if (state.sectorBannerTimer >0){
+        state.sectorBannerTimer = Math.max(0,state.sectorBannerTimer - dt);
+    }
 }
 function loadInitialEffectsEnabled(){
     const saved = localStorage.getItem(FX_STORAGE_KEY);
@@ -671,6 +723,58 @@ function toggleEffects(){
         particles = [];
     }
     updateEffectsButton();
+}
+function getSectorForDistance(distance){
+    let active = SECTORS[0];
+    for (const sector of SECTORS){
+        if (distance >= sector.minDistance){
+            active = sector;
+        }
+    }
+    return active;
+}
+function applySectorHud(sector){
+    if (subtitleEl){
+        subtitleEl.textContent = `FAR, FAR AWAY // ${sector.code}`;
+    }
+}
+function syncSectorProgression(playCue = false){
+    const nextSector = getSectorForDistance(state.distance);
+    const prevCode = state.currentSectorCode || SECTORS[0].code;
+    state.currentSectorCode = nextSector.code;
+    state.bestSector = nextSector.code;
+    applySectorHud(nextSector);
+    if (playCue && nextSector.code !== prevCode){
+        statusTextEl.textContent = `${nextSector.code}: ${nextSector.name} online!`;
+        state.sectorBannerText = `${nextSector.code} // ${nextSector.name.toUpperCase()}`;
+        state.sectorBannerTimer = 2.4;
+        if (typeof SOUND_FX.playSectorShift === "function"){
+            SOUND_FX.playSectorShift();
+        }
+    }
+}
+function drawSectorBanner(){
+    if (state.sectorBannerTimer <= 0 || !state.sectorBannerText) return;
+    const alpha = Math.min(1, state.sectorBannerTimer / 0.6,1);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0,Math.min(1,alpha));
+    ctx.fillStyle = "rgba(7,15,28,0.8)";
+    ctx.strokeStyle = "rgba(52,245,197,0.65)";
+    ctx.lineWidth = 1.5;
+    const w = 360;
+    const h = 34;
+    const x = (canvas.width - w) * 0.5;
+    const y = 22;
+    ctx.beginPath();
+    ctx.roundRect(x,y,w,h,8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#eed4ff";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(state.sectorBannerText, canvas.width * 0.5, y + h * 0.5 + 0.5);
+    ctx.restore();
 }
 function gameloop(timestamp){
     if (!state.lastTime) state.lastTime = timestamp;
